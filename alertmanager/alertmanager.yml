@@ -1,0 +1,23 @@
+global:
+  smtp_smarthost: 'localhost:587'
+  smtp_from: 'alertmanager@example.org'
+
+route:
+  group_by: ['alertname', 'severity', 'service', 'instance']  # 更細緻的分組
+  group_wait: 5s         # 收到告警後等待 5 秒就發送（更快）
+  group_interval: 30s    # 相同群組的告警間隔 30 秒（減少重複）
+  repeat_interval: 30m   # 重複發送間隔改為 30 分鐘（減少騷擾）
+  receiver: 'telegram-webhook'
+
+receivers:
+  - name: 'telegram-webhook'
+    webhook_configs:
+      - url: 'http://alert-webhook:8080/webhook'
+        send_resolved: true
+
+inhibit_rules:
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'cluster', 'service']
