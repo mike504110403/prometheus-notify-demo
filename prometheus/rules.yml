@@ -1,0 +1,70 @@
+groups:
+  - name: system_alerts
+    rules:
+      # CPU 使用率過高
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+          service: system
+        annotations:
+          summary: "高 CPU 使用率告警"
+          description: "實例 {{ $labels.instance }} 的 CPU 使用率已達到 {{ $value }}%，持續超過 2 分鐘"
+
+      # 記憶體使用率過高
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 2m
+        labels:
+          severity: warning
+          service: system
+        annotations:
+          summary: "高記憶體使用率告警"
+          description: "實例 {{ $labels.instance }} 的記憶體使用率已達到 {{ $value }}%"
+
+      # 磁碟空間不足
+      - alert: DiskSpaceLow
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 90
+        for: 1m
+        labels:
+          severity: critical
+          service: system
+        annotations:
+          summary: "磁碟空間不足告警"
+          description: "實例 {{ $labels.instance }} 的磁碟 {{ $labels.mountpoint }} 使用率已達到 {{ $value }}%"
+
+  - name: application_alerts
+    rules:
+      # 應用程式無回應
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: application
+        annotations:
+          summary: "服務停止運作"
+          description: "服務 {{ $labels.job }} 在實例 {{ $labels.instance }} 上無法連接"
+
+      # 示範應用特定告警 - HTTP 錯誤率過高
+      - alert: HighErrorRate
+        expr: rate(demo_app_http_requests_total{status=~"5.."}[1m]) > 0.05
+        for: 15s
+        labels:
+          severity: warning
+          service: demo-app
+        annotations:
+          summary: "示範應用錯誤率過高"
+          description: "示範應用的 5xx 錯誤率在過去 5 分鐘內超過 10%"
+
+      # 示範應用 - 回應時間過長
+      - alert: HighResponseTime
+        expr: histogram_quantile(0.95, rate(demo_app_http_request_duration_seconds_bucket[2m])) > 0.5
+        for: 30s
+        labels:
+          severity: warning
+          service: demo-app
+        annotations:
+          summary: "示範應用回應時間過長"
+          description: "示範應用的 95% 請求回應時間超過 500ms"
